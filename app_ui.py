@@ -4,46 +4,202 @@ import numpy as np
 import json
 from PIL import Image
 
-# Load trained model
-model = tf.keras.models.load_model("crop_disease_model.keras")
 
-# Load class names
-with open("class_names.json", "r") as f:
+# =========================================================
+# LOAD MODEL
+# =========================================================
+
+MODEL_PATH = "crop_disease_model.keras"
+CLASS_NAMES_PATH = "class_names.json"
+
+model = tf.keras.models.load_model(MODEL_PATH)
+
+
+# =========================================================
+# LOAD CLASS NAMES
+# =========================================================
+
+with open(CLASS_NAMES_PATH, "r") as f:
     class_names = json.load(f)
 
-# Page settings
+# Handle both list and dictionary JSON formats
+if isinstance(class_names, dict):
+    # Example: {"0": "Apple___healthy", "1": "Apple___black_rot"}
+    class_names = {
+        int(k): v for k, v in class_names.items()
+    }
+
+
+# =========================================================
+# PAGE SETTINGS
+# =========================================================
+
 st.set_page_config(
     page_title="Crop Disease Prediction",
     page_icon="🌱",
     layout="centered"
 )
 
-st.title("🌱 Crop Disease Prediction")
-st.write("Upload a crop/plant image to predict its disease.")
 
-# Upload image
+# =========================================================
+# TITLE
+# =========================================================
+
+st.title("🌱 Crop Disease Prediction")
+
+st.write(
+    "Upload a crop/plant image to predict its disease."
+)
+
+
+# =========================================================
+# IMAGE UPLOAD
+# =========================================================
+
 uploaded_file = st.file_uploader(
     "Choose a plant image",
     type=["jpg", "jpeg", "png"]
 )
 
+
+# =========================================================
+# PREDICTION
+# =========================================================
+
 if uploaded_file is not None:
 
+    # Open image
     image = Image.open(uploaded_file).convert("RGB")
 
-    st.image(image, caption="Uploaded Image", use_container_width=True)
+    # Display uploaded image
+    st.image(
+        image,
+        caption="Uploaded Image",
+        width="stretch"
+    )
 
-    # Prepare image
+
+    # =====================================================
+    # PREPARE IMAGE
+    # =====================================================
+
     img = image.resize((160, 160))
+
     img_array = np.array(img)
+
+    # Convert image to float
+    img_array = img_array.astype("float32")
+
+    # Normalize pixel values
+    img_array = img_array / 255.0
+
+    # Add batch dimension
     img_array = np.expand_dims(img_array, axis=0)
 
-    # Prediction
-    predictions = model.predict(img_array)
 
-    predicted_index = np.argmax(predictions[0])
-    predicted_class = class_names[predicted_index]
-    confidence = np.max(predictions[0]) * 100
+    # =====================================================
+    # MAKE PREDICTION
+    # =====================================================
 
-    st.success(f"Prediction: {predicted_class}")
-    st.info(f"Confidence: {confidence:.2f}%")
+    with st.spinner("Analyzing image..."):
+
+        predictions = model.predict(
+            img_array,
+            verbose=0
+        )
+
+
+    # =====================================================
+    # GET RESULT
+    # =====================================================
+
+    predicted_index = int(
+        np.argmax(predictions[0])
+    )
+
+    confidence = float(
+        np.max(predictions[0]) * 100
+    )
+
+
+    # Get class name
+    if isinstance(class_names, dict):
+        predicted_class = class_names[predicted_index]
+    else:
+        predicted_class = class_names[predicted_index]
+
+
+    # =====================================================
+    # DISPLAY PREDICTION
+    # =====================================================
+
+    st.success(
+        f"🌱 Prediction: {predicted_class}"
+    )
+
+    st.info(
+        f"🎯 Confidence: {confidence:.2f}%"
+    )
+
+
+    # =====================================================
+    # RECOMMENDATION
+    # =====================================================
+
+    st.subheader("🌱 Recommendation")
+
+
+    # Convert class name to lowercase
+    result_lower = predicted_class.lower()
+
+
+    # -----------------------------------------------------
+    # HEALTHY PLANT
+    # -----------------------------------------------------
+
+    if "healthy" in result_lower:
+
+        st.success(
+            "The plant appears healthy. "
+            "Continue regular watering, proper sunlight, "
+            "and routine monitoring."
+        )
+
+
+    # -----------------------------------------------------
+    # DISEASE DETECTED
+    # -----------------------------------------------------
+
+    else:
+
+        st.warning(
+            "A possible disease has been detected."
+        )
+
+        st.write(
+            "• Isolate the affected plant if possible."
+        )
+
+        st.write(
+            "• Check nearby plants for similar symptoms."
+        )
+
+        st.write(
+            "• Maintain proper watering and field hygiene."
+        )
+
+        st.write(
+            "• Consult an agricultural expert for "
+            "proper diagnosis and treatment."
+        )
+
+
+    # =====================================================
+    # DISCLAIMER
+    # =====================================================
+
+    st.caption(
+        "Note: This prediction is generated by an AI model "
+        "and should not be considered a substitute for "
+        "professional agricultural advice."
+    )
