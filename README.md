@@ -1,5 +1,9 @@
 # Crop Disease Prediction
 
+🚀 **Live Demo:** [Click here to try the deployed app](https://cropdiseaseprediction-gwocdnaj5mcdgm9tccbzx8.streamlit.app/)
+
+## About the Project
+
 ## About the Project
 
 This is a machine learning project for predicting crop diseases from leaf images.
